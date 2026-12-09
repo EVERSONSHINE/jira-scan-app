@@ -69,6 +69,25 @@ const STATUS_ACTIVE: Record<string, string> = {
 
 const STATUSES: readonly string[] = STATUS_ORDER;
 
+/**
+ * Traduz o erro de abrir uma issue numa frase curta com a chave lida.
+ * O texto cru do Jira vem na língua do perfil do usuário da API (pode vir em
+ * chinês) e em JSON, por isso não vai para a tela.
+ */
+function mensagemErroIssue(key: string, e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e);
+  const status = msg.match(/Jira (\d{3})/)?.[1];
+  if (status === '404') {
+    return `${key} não encontrado no Jira. O quadro pode ter sido arquivado após a expedição, ou o usuário do app não tem acesso ao projeto.`;
+  }
+  if (status === '401' || status === '403') {
+    return `Sem permissão para abrir ${key} no Jira. Confira o usuário e o token configurados no app.`;
+  }
+  if (status) return `O Jira respondeu com erro ${status} ao abrir ${key}. Tente de novo.`;
+  if (msg.includes('não configuradas')) return msg.replace(/^Error: /, '');
+  return `Não foi possível abrir ${key}. Verifique a conexão e tente de novo.`;
+}
+
 function StatusBadge({ status }: { status: string }) {
   const s = STATUS_STYLES[status] ?? { bg: 'bg-gray-100', text: 'text-gray-600', border: 'border-gray-300' };
   return (
@@ -106,9 +125,11 @@ export default function Home() {
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Toast ──────────────────────────────────────────────────────────────────
-  const showToast = (msg: string) => {
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showToast = (msg: string, ms = 2500) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 2500);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(''), ms);
   };
 
   // ── Carrega issue ──────────────────────────────────────────────────────────
@@ -134,7 +155,7 @@ export default function Home() {
       setTransitions(Array.isArray(transRes) ? transRes : []);
       setIrmaos(irmaosRes && !irmaosRes.error ? irmaosRes : null);
     } catch (e) {
-      showToast(`Erro: ${e}`);
+      showToast(mensagemErroIssue(k, e), 6000);
     } finally {
       setLoadingIssue(false);
     }
@@ -145,8 +166,12 @@ export default function Home() {
     setShowScanner(false);
     // O QR contém o ID da subtask (ex: PROJ-123)
     const match = text.match(/([A-Z]+-\d+)/i);
-    const key = match ? match[1].toUpperCase() : text.trim();
-    loadIssue(key);
+    if (!match) {
+      const lido = text.trim();
+      showToast(`QR não reconhecido: "${lido.length > 40 ? `${lido.slice(0, 40)}…` : lido}" não traz a chave de um quadro.`, 6000);
+      return;
+    }
+    loadIssue(match[1].toUpperCase());
   }, [loadIssue]);
 
   // ── Busca manual ────────────────────────────────────────────────────────────
