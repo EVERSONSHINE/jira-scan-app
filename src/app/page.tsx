@@ -54,17 +54,17 @@ interface ResultadoLote {
 // ─── Helpers de status ────────────────────────────────────────────────────────
 
 const STATUS_STYLES: Record<string, { bg: string; text: string; border: string }> = {
-  'Tarefas Pendentes': { bg: 'bg-slate-100',  text: 'text-slate-700',  border: 'border-slate-300' },
-  'Em Andamento':      { bg: 'bg-amber-100',  text: 'text-amber-700',  border: 'border-amber-400' },
-  'Concluido':         { bg: 'bg-emerald-100',text: 'text-emerald-700',border: 'border-emerald-400' },
-  'Expedido':          { bg: 'bg-blue-100',   text: 'text-blue-700',   border: 'border-blue-400'   },
+  'Tarefas Pendentes': { bg: 'bg-[#f3f2f5]',  text: 'text-[#332d50]',  border: 'border-[#cecbd6]' },
+  'Em Andamento':      { bg: 'bg-amber-100',  text: 'text-amber-700',  border: 'border-[#f8b450]' },
+  'Concluido':         { bg: 'bg-[#deeee5]',text: 'text-[#22563c]',border: 'border-emerald-400' },
+  'Expedido':          { bg: 'bg-[#e8e6f9]',   text: 'text-[#413975]',   border: 'border-[#938bc7]'   },
 };
 
 const STATUS_ACTIVE: Record<string, string> = {
-  'Tarefas Pendentes': 'bg-slate-500  text-white border-slate-500',
-  'Em Andamento':      'bg-amber-500  text-white border-amber-500',
-  'Concluido':         'bg-emerald-500 text-white border-emerald-500',
-  'Expedido':          'bg-blue-600   text-white border-blue-600',
+  'Tarefas Pendentes': 'bg-[#625e73]  text-white border-[#625e73]',
+  'Em Andamento':      'bg-[#eda333]  text-[#100b29] border-[#eda333]',
+  'Concluido':         'bg-[#327453] text-white border-[#327453]',
+  'Expedido':          'bg-[#50468e]   text-white border-[#50468e]',
 };
 
 const STATUSES: readonly string[] = STATUS_ORDER;
@@ -72,7 +72,7 @@ const STATUSES: readonly string[] = STATUS_ORDER;
 function StatusBadge({ status }: { status: string }) {
   const s = STATUS_STYLES[status] ?? { bg: 'bg-gray-100', text: 'text-gray-600', border: 'border-gray-300' };
   return (
-    <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium border ${s.bg} ${s.text} ${s.border}`}>
+    <span className={`inline-block px-2 py-0.5 text-xs font-bold border-l-4 ${s.bg} ${s.text} ${s.border}`}>
       {status}
     </span>
   );
@@ -88,6 +88,7 @@ export default function Home() {
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [searching, setSearching]     = useState(false);
 
+  const [recentes, setRecentes] = useState<string[]>([]);
   const [issue, setIssue]             = useState<IssueDetail | null>(null);
   const [transitions, setTransitions] = useState<Transition[]>([]);
   const [loadingIssue, setLoadingIssue] = useState(false);
@@ -130,6 +131,7 @@ export default function Home() {
       ]);
       if (issueRes.error) throw new Error(issueRes.error);
       setIssue(issueRes);
+      setRecentes(keys => [issueRes.key, ...keys.filter(k => k !== issueRes.key)].slice(0, 5));
       setSelectedLoc(issueRes.localizacao ?? '');
       setTransitions(Array.isArray(transRes) ? transRes : []);
       setIrmaos(irmaosRes && !irmaosRes.error ? irmaosRes : null);
@@ -219,7 +221,7 @@ export default function Home() {
           acao: 'status', transitionId: tr?.id, status: statusName,
         });
         cascata = updated;
-        resumo = `${resultados.filter((r) => r.ok).length}/${resultados.length} subtasks → ${statusName}`;
+        resumo = `${resultados.filter((r) => r.ok).length}/${resultados.length} quadros → ${statusName}`;
         setNaoMudaram(resultados.filter((r) => !r.ok));
         recarregarIrmaos(issue.key);
       } else {
@@ -263,7 +265,7 @@ export default function Home() {
         if (resultados.some((r) => r.key === issue.key && r.ok)) {
           setIssue((i) => i ? { ...i, localizacao: selectedLoc } : i);
         }
-        showToast(`${resultados.filter((r) => r.ok).length}/${resultados.length} subtasks → ${selectedLoc}`);
+        showToast(`${resultados.filter((r) => r.ok).length}/${resultados.length} quadros → ${selectedLoc}`);
         recarregarIrmaos(issue.key);
         return;
       }
@@ -296,37 +298,22 @@ export default function Home() {
 
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
-    <div className="max-w-lg mx-auto min-h-screen flex flex-col">
+    <div className="min-h-screen bg-[#e8e7eb] text-[#120c30] tabular-nums">
+    <div className="max-w-xl mx-auto bg-[#faf9fa] min-h-screen flex flex-col">
 
       {/* Header */}
-      <header className="bg-slate-800 text-white px-4 py-4 flex items-center justify-between sticky top-0 z-10 shadow">
-        <div>
-          <h1 className="font-bold text-lg leading-tight">Shine Windows</h1>
-          <p className="text-slate-400 text-xs">Controle de Produção</p>
+      <header className="bg-[#120c30] text-white sticky top-0 z-10">
+        <div className="flex items-center justify-between px-5 py-3">
+          <h1><img className="block w-28 h-auto brightness-0 invert" src="/shine.svg" alt="Shine PVC" width="1108" height="450" /></h1>
+          {issue ? <button onClick={handleClear} className="font-semibold">Nova leitura</button>
+            : <span className="text-xs leading-normal font-bold uppercase tracking-[.12em] text-[#cecbd6]">Produção</span>}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-          {issue ? (
-            <button onClick={handleClear} className="text-slate-300 text-sm underline">
-              Nova leitura
-            </button>
-          ) : (
-            <>
-              <a href="/quadros" className="text-slate-300 text-xs underline whitespace-nowrap">
-                📦 Quadros
-              </a>
-              {/* Tela da TV: alterna entre resumo e expedição sozinha */}
-              <a href="/painel" className="text-slate-300 text-xs underline whitespace-nowrap">
-                📺 Painel
-              </a>
-              <a href="/expedicao" className="text-slate-300 text-xs underline whitespace-nowrap">
-                🚚 Expedição
-              </a>
-              <a href="/resumo" className="text-slate-300 text-xs underline whitespace-nowrap">
-                📊 Resumo
-              </a>
-            </>
-          )}
-        </div>
+        {!issue && <nav className="[&>a]:py-[.85rem] [&>a]:px-[.2rem] [&>a:hover]:underline flex justify-around border-t border-white/15 text-sm font-medium">
+          <a href="/quadros">Quadros</a>
+          <a href="/expedicao" className="text-[#ffce80]">Expedição</a>
+          <a href="/resumo">Resumo</a>
+          <a href="/painel">Painel TV</a>
+        </nav>}
       </header>
 
       <main className="flex-1 p-4 space-y-4">
@@ -334,69 +321,73 @@ export default function Home() {
         {/* Tabs (apenas quando não há issue carregada) */}
         {!issue && !loadingIssue && (
           <>
-            <div className="flex rounded-xl overflow-hidden border border-slate-300 bg-white">
+            <div className="flex rounded-[5px] overflow-hidden border border-[#cecbd6] bg-white">
               {(['scan', 'search'] as const).map((t) => (
                 <button
-                  key={t}
+                  key={t} aria-pressed={tab === t}
                   onClick={() => setTab(t)}
                   className={`flex-1 py-3 text-sm font-medium transition-colors ${
-                    tab === t ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-50'
+                    tab === t ? 'bg-[#120c30] text-white' : 'text-[#4c485f] hover:bg-[#faf9fa]'
                   }`}
                 >
-                  {t === 'scan' ? '📷  Escanear QR' : '🔍  Buscar'}
+                  {t === 'scan' ? 'Ler etiqueta' : 'Digitar código'}
                 </button>
               ))}
             </div>
 
             {/* Aba Scan */}
             {tab === 'scan' && (
-              <div className="bg-white rounded-2xl p-6 text-center shadow-sm border border-slate-200">
-                <div className="text-6xl mb-4">📷</div>
-                <p className="text-slate-600 text-sm mb-5">
-                  Aponte a câmera para o QR code da etiqueta do quadro.
-                </p>
-                <button
-                  onClick={() => setShowScanner(true)}
-                  className="w-full bg-slate-800 text-white py-4 rounded-xl font-semibold text-lg active:bg-slate-700 transition-colors"
-                >
-                  Iniciar Scanner
+              <section className="bg-[#120c30] text-white p-5 sm:p-7">
+                <div className="flex items-center justify-between gap-4 mb-6">
+                  <div>
+                    <h2 className="text-2xl font-bold tracking-tight">Identificar quadro</h2>
+                    <p className="mt-2 text-sm text-[#cecbd6]">Enquadre o código QR da etiqueta na câmera.</p>
+                  </div>
+                  <svg aria-hidden="true" viewBox="0 0 64 64" className="w-16 shrink-0" fill="none" stroke="currentColor" strokeWidth="3">
+                    <path d="M3 19V3h16m26 0h16v16m0 26v16H45m-26 0H3V45" stroke="#ffce80"/>
+                    <path d="M14 14h13v13H14zM37 14h13v13H37zM14 37h13v13H14zM37 37h6v6h7m-13 7h6m7-13v-3"/>
+                  </svg>
+                </div>
+                <button onClick={() => setShowScanner(true)}
+                  className="w-full bg-white text-[#100b29] py-4 rounded font-bold text-lg active:bg-[#e8e7eb]">
+                  Abrir câmera
                 </button>
-              </div>
+              </section>
             )}
 
             {/* Aba Buscar */}
             {tab === 'search' && (
-              <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
-                <div className="flex items-center border border-slate-300 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-slate-400">
-                  <span className="px-3 py-3 bg-slate-100 text-slate-500 font-mono text-sm border-r border-slate-300 select-none whitespace-nowrap">
+              <div className="bg-white rounded-[5px] p-4 shadow-sm border border-[#e8e7eb] space-y-3">
+                <div className="flex items-center border border-[#cecbd6] rounded-[5px] overflow-hidden focus-within:ring-2 focus-within:ring-[#968fa7]">
+                  <span className="px-3 py-3 bg-[#f3f2f5] text-[#625e73] font-mono text-sm border-r border-[#cecbd6] select-none whitespace-nowrap">
                     PROJ-
                   </span>
                   <input
                     type="number"
                     inputMode="numeric"
-                    placeholder="184"
+                    aria-label="Número do quadro" placeholder="Ex. 184"
                     value={searchQuery.replace(/^PROJ-/i, '')}
                     onChange={(e) => handleSearchChange(e.target.value ? `PROJ-${e.target.value}` : '')}
                     className="flex-1 px-3 py-3 text-sm outline-none bg-white"
                   />
                 </div>
                 {searching && (
-                  <p className="text-center text-slate-400 text-sm py-2">Buscando…</p>
+                  <p className="text-center text-[#625e73] text-sm py-2">Buscando…</p>
                 )}
                 {searchResults.length > 0 && (
-                  <ul className="divide-y divide-slate-100">
+                  <ul className="divide-y divide-[#f3f2f5]">
                     {searchResults.map((r) => (
                       <li key={r.key}>
                         <button
                           onClick={() => { setSearchQuery(''); setSearchResults([]); loadIssue(r.key); }}
-                          className="w-full text-left px-2 py-3 hover:bg-slate-50 active:bg-slate-100 rounded-lg"
+                          className="w-full text-left px-2 py-3 hover:bg-[#faf9fa] active:bg-[#f3f2f5] rounded-[5px]"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono font-bold text-slate-800 text-sm">{r.key}</span>
+                            <span className="font-mono font-bold text-[#120c30] text-sm">{r.key}</span>
                             <StatusBadge status={r.status} />
                           </div>
-                          <p className="text-slate-500 text-xs mt-0.5 truncate">{r.summary}</p>
-                          {r.parent && <p className="text-slate-400 text-xs">Task: {r.parent}</p>}
+                          <p className="text-[#625e73] text-xs mt-0.5 truncate">{r.summary}</p>
+                          {r.parent && <p className="text-[#625e73] text-xs">Caixilho: {r.parent}</p>}
                         </button>
                       </li>
                     ))}
@@ -404,14 +395,27 @@ export default function Home() {
                 )}
               </div>
             )}
+            <section className="pt-4">
+              <h2 className="text-xs leading-normal font-bold uppercase tracking-[.12em] text-[#4c485f] pb-3 border-b border-[#cecbd6]">Consultas recentes</h2>
+              {recentes.length ? recentes.map(key => (
+                <button key={key} onClick={() => loadIssue(key)}
+                  className="flex w-full items-center justify-between py-3 border-b border-[#e8e7eb] hover:bg-[#f3f2f5]">
+                  <strong className="font-mono">{key}</strong><span className="text-sm">Reabrir →</span>
+                </button>
+              )) : <p className="py-4 text-sm text-[#4c485f]">Os últimos cinco quadros que você abrir nesta página aparecem aqui.</p>}
+            </section>
+            <a href="/quadros" className="flex justify-between items-center border-t border-[#cecbd6] py-4">
+              <span><strong>Localizar quadros</strong><small className="block text-[#4c485f]">Consulte os locais de coleta por projeto.</small></span>
+              <span aria-hidden="true">→</span>
+            </a>
           </>
         )}
 
         {/* Loading */}
         {loadingIssue && (
-          <div className="bg-white rounded-2xl p-10 text-center shadow-sm border border-slate-200">
+          <div className="bg-white rounded-[5px] p-10 text-center shadow-sm border border-[#e8e7eb]">
             <div className="text-4xl animate-spin mb-3">⏳</div>
-            <p className="text-slate-500 text-sm">Carregando quadro…</p>
+            <p className="text-[#625e73] text-sm">Carregando quadro…</p>
           </div>
         )}
 
@@ -420,21 +424,21 @@ export default function Home() {
           <div className="space-y-4">
 
             {/* Card de identificação */}
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-              <div className="bg-slate-800 px-4 py-3 flex items-center justify-between">
+            <div className="bg-white border-t border-[#cecbd6] overflow-hidden">
+              <div className="bg-[#120c30] px-4 py-3 flex items-center justify-between">
                 <span className="font-mono font-bold text-white text-lg">{issue.key}</span>
                 <StatusBadge status={issue.status} />
               </div>
               <div className="px-4 py-3 space-y-1 text-sm">
-                <p className="font-semibold text-slate-800">{issue.summary}</p>
-                {issue.parent && <p className="text-slate-500 text-xs">Task: {issue.parent}</p>}
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1 pt-2 text-xs text-slate-600">
+                <p className="font-semibold text-[#120c30]">{issue.summary}</p>
+                {issue.parent && <p className="text-[#625e73] text-xs">Caixilho: {issue.parent}</p>}
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1 pt-2 text-xs text-[#4c485f]">
                   {issue.cliente   && <span><span className="font-medium">Cliente:</span> {issue.cliente}</span>}
                   {issue.documento && <span><span className="font-medium">Doc:</span> {issue.documento}</span>}
                   {issue.tipo      && <span><span className="font-medium">Tipo:</span> {issue.tipo}</span>}
                   {issue.modelo    && <span><span className="font-medium">Modelo:</span> {issue.modelo}</span>}
                   {(issue.largura || issue.altura) && (
-                    <span className="col-span-2 font-semibold text-slate-700">
+                    <span className="col-span-2 font-semibold text-[#332d50]">
                       📐 {issue.largura} × {issue.altura} mm
                     </span>
                   )}
@@ -444,35 +448,35 @@ export default function Home() {
 
             {/* Aplicar a todas as subtasks da Task */}
             {lote && (
-              <div className={`bg-white rounded-2xl shadow-sm border-2 p-4 ${emLote ? 'border-amber-400' : 'border-slate-200'}`}>
+              <div className={`bg-white rounded-[5px] shadow-sm border-2 p-4 ${emLote ? 'border-[#f8b450]' : 'border-[#e8e7eb]'}`}>
                 <label className="flex items-start gap-3 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={emLote}
                     onChange={(e) => { setEmLote(e.target.checked); setNaoMudaram([]); }}
                     disabled={updatingStatus || updatingLoc}
-                    className="mt-0.5 w-5 h-5 shrink-0 accent-amber-500"
+                    className="mt-0.5 w-5 h-5 shrink-0 accent-[#eda333]"
                   />
-                  <span className="text-sm text-slate-700">
-                    Aplicar a todas as <b>{lote.subtasks.length} subtasks</b> da task{' '}
+                  <span className="text-sm text-[#332d50]">
+                    Aplicar aos <b>{lote.subtasks.length} quadros</b> do caixilho{' '}
                     <span className="font-mono font-semibold">{lote.task}</span>
-                    <span className="block text-xs text-slate-500 mt-0.5">
-                      Status e localização valem para todas, para frente ou para trás.
+                    <span className="block text-xs text-[#625e73] mt-0.5">
+                      As alterações de etapa e localização afetam todos esses quadros.
                     </span>
                   </span>
                 </label>
 
                 {/* O que vai mudar — visível só com a opção ligada */}
                 {emLote && (
-                  <ul className="mt-3 divide-y divide-slate-100 border-t border-slate-100 text-xs">
+                  <ul className="mt-3 divide-y divide-[#f3f2f5] border-t border-[#f3f2f5] text-xs">
                     {lote.subtasks.map((s) => (
                       <li key={s.key} className="flex items-center gap-2 py-1.5">
-                        <span className={`font-mono ${s.key === issue.key ? 'font-bold text-slate-800' : 'text-slate-600'}`}>
+                        <span className={`font-mono ${s.key === issue.key ? 'font-bold text-[#120c30]' : 'text-[#4c485f]'}`}>
                           {s.key}
                         </span>
-                        {s.modelo && <span className="text-slate-500">{s.modelo}</span>}
+                        {s.modelo && <span className="text-[#625e73]">{s.modelo}</span>}
                         <span className="ml-auto flex items-center gap-2">
-                          {s.localizacao && <span className="font-mono text-slate-500">{s.localizacao}</span>}
+                          {s.localizacao && <span className="font-mono text-[#625e73]">{s.localizacao}</span>}
                           <StatusBadge status={s.status} />
                         </span>
                       </li>
@@ -482,9 +486,9 @@ export default function Home() {
 
                 {/* Irmãs que não mudaram na última ação em lote */}
                 {naoMudaram.length > 0 && (
-                  <div className="mt-3 rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-xs text-amber-800">
+                  <div className="mt-3 rounded-[5px] bg-amber-50 border border-[#ffce80] px-3 py-2 text-xs text-amber-800">
                     <p className="font-semibold mb-1">
-                      {naoMudaram.length} {naoMudaram.length === 1 ? 'subtask não mudou' : 'subtasks não mudaram'}
+                      {naoMudaram.length} {naoMudaram.length === 1 ? 'quadro sem alteração' : 'quadros sem alteração'}
                     </p>
                     <ul className="space-y-0.5">
                       {naoMudaram.map((r) => (
@@ -499,10 +503,10 @@ export default function Home() {
             )}
 
             {/* Alterar Status */}
-            <div className={`bg-white rounded-2xl shadow-sm p-4 ${emLoteAtivo ? 'border-2 border-amber-400' : 'border border-slate-200'}`}>
-              <h2 className="font-semibold text-slate-700 text-sm mb-3">
+            <div className={`bg-white rounded-[5px] shadow-sm p-4 ${emLoteAtivo ? 'border-2 border-[#f8b450]' : 'border border-[#e8e7eb]'}`}>
+              <h2 className="font-semibold text-[#332d50] text-sm mb-3">
                 Alterar Status
-                {emLoteAtivo && <span className="ml-2 font-normal text-amber-700">em lote · {lote?.subtasks.length} subtasks</span>}
+                {emLoteAtivo && <span className="ml-2 font-normal text-amber-700">em lote · {lote?.subtasks.length} quadros</span>}
               </h2>
               <div className="grid grid-cols-2 gap-2">
                 {STATUSES.map((s) => {
@@ -516,7 +520,7 @@ export default function Home() {
                       key={s}
                       disabled={updatingStatus || (!isAvailable && !isActive)}
                       onClick={() => handleStatusChange(s)}
-                      className={`py-3 px-2 rounded-xl border-2 text-sm font-medium transition-all
+                      className={`py-3 px-2 rounded-[5px] border-2 text-sm font-medium transition-all
                         ${isActive ? activeStyle : `${style.bg} ${style.text} ${style.border}`}
                         ${!isAvailable && !isActive ? 'opacity-40 cursor-not-allowed' : 'active:scale-95'}
                       `}
@@ -527,22 +531,22 @@ export default function Home() {
                 })}
               </div>
               {updatingStatus && (
-                <p className="text-center text-slate-400 text-xs mt-2">Atualizando…</p>
+                <p className="text-center text-[#625e73] text-xs mt-2">Atualizando…</p>
               )}
             </div>
 
             {/* Alterar Localização */}
             {issue.localizacaoFieldId && (
-              <div className={`bg-white rounded-2xl shadow-sm p-4 ${emLoteAtivo ? 'border-2 border-amber-400' : 'border border-slate-200'}`}>
-                <h2 className="font-semibold text-slate-700 text-sm mb-3">
+              <div className={`bg-white rounded-[5px] shadow-sm p-4 ${emLoteAtivo ? 'border-2 border-[#f8b450]' : 'border border-[#e8e7eb]'}`}>
+                <h2 className="font-semibold text-[#332d50] text-sm mb-3">
                   Localização
-                  {emLoteAtivo && <span className="ml-2 font-normal text-amber-700">em lote · {lote?.subtasks.length} subtasks</span>}
+                  {emLoteAtivo && <span className="ml-2 font-normal text-amber-700">em lote · {lote?.subtasks.length} quadros</span>}
                 </h2>
                 {issue.localizacaoOptions.length > 0 ? (
                   <select
                     value={selectedLoc}
                     onChange={(e) => setSelectedLoc(e.target.value)}
-                    className="w-full border border-slate-300 rounded-xl px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400 bg-white"
+                    className="w-full border border-[#cecbd6] rounded-[5px] px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#968fa7] bg-white"
                   >
                     <option value="">— selecione —</option>
                     {issue.localizacaoOptions.map((o) => (
@@ -555,7 +559,7 @@ export default function Home() {
                     value={selectedLoc}
                     onChange={(e) => setSelectedLoc(e.target.value)}
                     placeholder="Digite a localização"
-                    className="w-full border border-slate-300 rounded-xl px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400"
+                    className="w-full border border-[#cecbd6] rounded-[5px] px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#968fa7]"
                   />
                 )}
                 <button
@@ -567,16 +571,16 @@ export default function Home() {
                       : selectedLoc === issue.localizacao)
                   }
                   onClick={handleLocalizacaoSave}
-                  className="mt-3 w-full bg-slate-800 text-white py-3 rounded-xl font-medium text-sm
-                    disabled:opacity-40 active:bg-slate-700 transition-colors"
+                  className="mt-3 w-full bg-[#120c30] text-white py-3 rounded-[5px] font-medium text-sm
+                    disabled:opacity-40 active:bg-[#332d50] transition-colors"
                 >
                   {updatingLoc
                     ? 'Salvando…'
-                    : emLoteAtivo ? `Salvar em ${lote?.subtasks.length} subtasks` : 'Salvar Localização'}
+                    : emLoteAtivo ? `Salvar em ${lote?.subtasks.length} quadros` : 'Salvar localização'}
                 </button>
                 {issue.localizacao && (
-                  <p className="text-slate-400 text-xs mt-1 text-center">
-                    Atual: <span className="font-medium text-slate-600">{issue.localizacao}</span>
+                  <p className="text-[#625e73] text-xs mt-1 text-center">
+                    Atual: <span className="font-medium text-[#4c485f]">{issue.localizacao}</span>
                   </p>
                 )}
               </div>
@@ -596,13 +600,15 @@ export default function Home() {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-sm
-          px-5 py-3 rounded-2xl shadow-lg z-50 w-max max-w-[calc(100vw-2rem)] text-center">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#120c30] text-white text-sm
+          px-5 py-3 rounded-[5px] shadow-lg z-50 w-max max-w-[calc(100vw-2rem)] text-center">
           {/* Quebra linha em vez de vazar da tela: o resumo do lote e a
               cascata passam da largura de um celular */}
           {toast}
         </div>
       )}
     </div>
+    </div>
   );
 }
+
