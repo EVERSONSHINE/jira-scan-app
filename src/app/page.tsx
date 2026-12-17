@@ -1,7 +1,10 @@
 'use client';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import dynamic from 'next/dynamic';
-import { STATUS_ORDER, canonicalStatus } from '@/lib/status';
+import { StatusActions, StatusBadge } from '@/components/StatusActions';
+import { logo } from '@/lib/logo';
+import { ScanLine, Search, PanelsTopLeft, Monitor, Truck, ChartColumn } from 'lucide-react';
+import { canonicalStatus } from '@/lib/status';
 
 const QRScanner = dynamic(() => import('@/components/QRScanner'), { ssr: false });
 
@@ -49,33 +52,6 @@ interface ResultadoLote {
   de: string;
   para: string;
   motivo?: string;
-}
-
-// ─── Helpers de status ────────────────────────────────────────────────────────
-
-const STATUS_STYLES: Record<string, { bg: string; text: string; border: string }> = {
-  'Tarefas Pendentes': { bg: 'bg-slate-100',  text: 'text-slate-700',  border: 'border-slate-300' },
-  'Em Andamento':      { bg: 'bg-amber-100',  text: 'text-amber-700',  border: 'border-amber-400' },
-  'Concluido':         { bg: 'bg-emerald-100',text: 'text-emerald-700',border: 'border-emerald-400' },
-  'Expedido':          { bg: 'bg-blue-100',   text: 'text-blue-700',   border: 'border-blue-400'   },
-};
-
-const STATUS_ACTIVE: Record<string, string> = {
-  'Tarefas Pendentes': 'bg-slate-500  text-white border-slate-500',
-  'Em Andamento':      'bg-amber-500  text-white border-amber-500',
-  'Concluido':         'bg-emerald-500 text-white border-emerald-500',
-  'Expedido':          'bg-blue-600   text-white border-blue-600',
-};
-
-const STATUSES: readonly string[] = STATUS_ORDER;
-
-function StatusBadge({ status }: { status: string }) {
-  const s = STATUS_STYLES[status] ?? { bg: 'bg-gray-100', text: 'text-gray-600', border: 'border-gray-300' };
-  return (
-    <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium border ${s.bg} ${s.text} ${s.border}`}>
-      {status}
-    </span>
-  );
 }
 
 // ─── Componente principal ────────────────────────────────────────────────────
@@ -299,34 +275,18 @@ export default function Home() {
     <div className="max-w-lg mx-auto min-h-screen flex flex-col">
 
       {/* Header */}
-      <header className="bg-slate-800 text-white px-4 py-4 flex items-center justify-between sticky top-0 z-10 shadow">
-        <div>
-          <h1 className="font-bold text-lg leading-tight">Shine Windows</h1>
-          <p className="text-slate-400 text-xs">Controle de Produção</p>
+      <header className="bg-white sticky top-0 z-10 border-b-[3px] border-[#9b7957]">
+        <div className="flex items-center justify-between px-4 py-4 gap-2">
+          <img src={logo} width="100" alt="Shine"/>
+          {issue ? <button onClick={handleClear} className="underline py-2">Nova leitura</button>
+            : <h1 className="font-semibold text-sm">Controle de produção</h1>}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-          {issue ? (
-            <button onClick={handleClear} className="text-slate-300 text-sm underline">
-              Nova leitura
-            </button>
-          ) : (
-            <>
-              <a href="/quadros" className="text-slate-300 text-xs underline whitespace-nowrap">
-                📦 Quadros
-              </a>
-              {/* Tela da TV: alterna entre resumo e expedição sozinha */}
-              <a href="/painel" className="text-slate-300 text-xs underline whitespace-nowrap">
-                📺 Painel
-              </a>
-              <a href="/expedicao" className="text-slate-300 text-xs underline whitespace-nowrap">
-                🚚 Expedição
-              </a>
-              <a href="/resumo" className="text-slate-300 text-xs underline whitespace-nowrap">
-                📊 Resumo
-              </a>
-            </>
-          )}
-        </div>
+        {!issue && <nav className="shine-nav grid grid-cols-4 bg-slate-800 text-white">
+          <a href="/quadros"><PanelsTopLeft size={20}/>Quadros</a>
+          <a href="/painel"><Monitor size={20}/>Painel</a>
+          <a href="/expedicao"><Truck size={20}/>Expedição</a>
+          <a href="/resumo"><ChartColumn size={20}/>Resumo</a>
+        </nav>}
       </header>
 
       <main className="flex-1 p-4 space-y-4">
@@ -343,7 +303,7 @@ export default function Home() {
                     tab === t ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-50'
                   }`}
                 >
-                  {t === 'scan' ? '📷  Escanear QR' : '🔍  Buscar'}
+                  {t === 'scan' ? <> <ScanLine className="inline"/> Escanear QR</> : <><Search className="inline"/> Buscar</>}
                 </button>
               ))}
             </div>
@@ -351,15 +311,15 @@ export default function Home() {
             {/* Aba Scan */}
             {tab === 'scan' && (
               <div className="bg-white rounded-2xl p-6 text-center shadow-sm border border-slate-200">
-                <div className="text-6xl mb-4">📷</div>
+                <div className="text-6xl mb-4"><ScanLine size={70} className="mx-auto" strokeWidth={1.4}/></div>
                 <p className="text-slate-600 text-sm mb-5">
                   Aponte a câmera para o QR code da etiqueta do quadro.
                 </p>
                 <button
                   onClick={() => setShowScanner(true)}
-                  className="w-full bg-slate-800 text-white py-4 rounded-xl font-semibold text-lg active:bg-slate-700 transition-colors"
+                  className="shine-action w-full bg-slate-800 text-white py-4 font-semibold text-lg active:bg-slate-700 transition-colors"
                 >
-                  Iniciar Scanner
+                  <ScanLine/> Ler etiqueta
                 </button>
               </div>
             )}
@@ -504,31 +464,8 @@ export default function Home() {
                 Alterar Status
                 {emLoteAtivo && <span className="ml-2 font-normal text-amber-700">em lote · {lote?.subtasks.length} subtasks</span>}
               </h2>
-              <div className="grid grid-cols-2 gap-2">
-                {STATUSES.map((s) => {
-                  const isActive = issue.status === s;
-                  const isAvailable = transitions.some((t) => t.toStatus.toLowerCase() === s.toLowerCase());
-                  const style = STATUS_STYLES[s] ?? { bg: 'bg-gray-100', text: 'text-gray-600', border: 'border-gray-200' };
-                  const activeStyle = STATUS_ACTIVE[s] ?? 'bg-gray-500 text-white border-gray-500';
-
-                  return (
-                    <button
-                      key={s}
-                      disabled={updatingStatus || (!isAvailable && !isActive)}
-                      onClick={() => handleStatusChange(s)}
-                      className={`py-3 px-2 rounded-xl border-2 text-sm font-medium transition-all
-                        ${isActive ? activeStyle : `${style.bg} ${style.text} ${style.border}`}
-                        ${!isAvailable && !isActive ? 'opacity-40 cursor-not-allowed' : 'active:scale-95'}
-                      `}
-                    >
-                      {isActive && '✓ '}{s}
-                    </button>
-                  );
-                })}
-              </div>
-              {updatingStatus && (
-                <p className="text-center text-slate-400 text-xs mt-2">Atualizando…</p>
-              )}
+              <StatusActions status={issue.status} available={transitions.map(t=>t.toStatus)}
+                busy={updatingStatus} batch={!!emLoteAtivo} onChange={handleStatusChange}/>
             </div>
 
             {/* Alterar Localização */}

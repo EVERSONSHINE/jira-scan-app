@@ -1,3 +1,36 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+body.font-sans {
+  font-family: 'Montserrat Variable', sans-serif;
+  background: #f8f8f8;
+  color: #120c30;
+  font-variant-numeric: tabular-nums;
+}
+.shine-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 16px;
+  font-weight: 600;
+  border: 1.5px solid #120c30;
+  border-radius: 6px;
+}
+.shine-action:enabled:hover { box-shadow: inset 0 -4px #9b7957; }
+.shine-action:enabled:active { transform: translateY(1px); }
+.shine-action:disabled { opacity: .65; cursor: wait; }
+:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+.shine-nav a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  gap: 4px;
+  font-size: clamp(10px,3vw,13px);
+  font-weight: 600;
+}
+.shine-nav a:hover { background: #302654; }

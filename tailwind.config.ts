@@ -7,7 +7,7 @@ const config: Config = {
     './src/app/**/*.{js,ts,jsx,tsx,mdx}',
     './src/lib/**/*.{js,ts,jsx,tsx,mdx}',
   ],
-  theme: { extend: {} },
+  theme: { extend: { colors: { slate: { 800: '#120c30', 900: '#100b26', 50: '#f8f8f8' } } } },
   plugins: [],
 };
 
