@@ -1,0 +1,175 @@
+.board {
+  font-variant-numeric: tabular-nums;
+  padding: .65em 2vw;
+  color: #120c30;
+  font-size: clamp(15px, 1.05vw, 22px);
+}
+.header, .tools, .progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35em 1.2em;
+  padding: .6em 0;
+}
+.levels, .project, .footer {
+  background: white;
+  border: 1px solid #d1d3d9;
+  border-radius: 5px;
+}
+.header {
+  padding: .5em 0 .9em;
+  border-bottom: 1px solid rgba(18, 12, 48, .13);
+  margin-bottom: .55em;
+}
+.header h1 { font-size: 1.35em; font-weight: 750; letter-spacing: -.03em; }
+.metrics {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .25em 1.35em;
+  font-weight: 500;
+  color: #464354;
+  font-variant-numeric: tabular-nums;
+}
+.metrics span { white-space: nowrap; }
+.metrics b {
+  color: #120c30;
+  font-size: 1.38em;
+  line-height: 1.15;
+  letter-spacing: -.025em;
+}
+.metrics span:first-child b:last-child { color: #216449; }
+.levels b { font-size: 1.12em; }
+.levels {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: .5em 0;
+}
+.levels > div { padding: 0 1em; }
+.levels > div + div { border-left: 1px solid #d5d3de; }
+.levels p { font-size: .93em; }
+.tools { gap: .5em 1em; }
+.tools h2 { font-size: 1.14em; }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .85em;
+}
+.project {
+  border-radius: 12px;
+  padding: .8em 1em;
+  min-width: 0;
+  scroll-margin: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: .6em;
+  line-height: 1.2;
+  min-height: 2.85em;
+}
+.identity h3 {
+  font-size: 1.16em;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.identity span, .identity b { font-size: .9em; }
+.identity b { max-width: 7em; text-align: right; }
+.project:focus h3 { display: block; }
+.progress { justify-content: space-between; padding: .15em 0 .5em; align-items: baseline; gap: .2em; }
+.progress strong { font-size: 1.65em; line-height: 1.2; letter-spacing: -.04em; }
+.progress span { font-weight: 600; }
+.dates {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid #dedee6;
+  margin-top: .55em;
+  padding-top: .45em;
+  color: #524e64;
+}
+.dates b { color: #27243b; margin-left: .2em; }
+.dates .venceHojeOuVencido { color: #9b292f; }
+.dates .venceEmBreve { color: #865000; }
+
+.footer {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  margin: 1em 0;
+  padding: .75em 0;
+}
+.footer h2 { font-weight: 700; padding: 0 1em; }
+.footer span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5em;
+  border-left: 1px solid #cbcbd6;
+  padding: 0 1em;
+}
+.footer b { font-size: 1.2em; }
+@media (max-width: 1050px) {
+  .footer { grid-template-columns: 1fr 1fr; row-gap: .5em; }
+}
+@media (max-width: 640px) {
+  .footer { grid-template-columns: 1fr; }
+  .footer span { border: 0; }
+}
+.board :focus-visible, .project:focus {
+  outline: 4px solid #6554bd;
+  outline-offset: 3px;
+  position: relative;
+  z-index: 1;
+}
+
+@media (min-width: 1550px) {
+  .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 1050px) {
+  .levels, .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .header { gap: .4em .8em; }
+
+}
+@media (max-width: 640px) {
+  .board { padding: .65em 14px; font-size: 14px; }
+  .levels > div { padding: .35em .6em; }
+  .levels p { max-width: 9em; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .metrics { font-size: .94em; gap: .35em 1em; }
+  .header img { width: 74px; }
+}
+
+.trilho {
+  display: grid;
+  grid-template-columns: 1fr 4.3em;
+  align-items: center;
+  padding: 4px;
+  border: 1.5px solid #79788a;
+  border-radius: 10px;
+  background: white;
+}
+.trilho > div {
+  height: 1.15em;
+  border-radius: 5px;
+  background: #e4e4ea;
+  overflow: hidden;
+}
+.trilho span {
+  display: block;
+  height: 100%;
+  background: #216449;
+  border-radius: inherit;
+}
+.trilho strong {
+  text-align: right;
+  padding-right: .35em;
+  font-size: 1.05em;
+  line-height: 1.15;
+}

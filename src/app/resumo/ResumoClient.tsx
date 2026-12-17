@@ -1,6 +1,7 @@
 'use client';
+import styles from './Resumo.module.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { STATUS_ORDER, OUTROS, STATUS_CHART } from '@/lib/status';
+import { OUTROS, STATUS_CHART } from '@/lib/status';
 import { marcarSucesso } from '@/lib/autoreload';
 
 const POLL_MS = 15_000;
@@ -18,6 +19,7 @@ interface ProjetoNode {
   key: string; summary: string; cliente: string; documento: string; status: string;
   duedate: string | null; lastMove: string | null; concluidoAt: string | null;
   urgency: Urgency; urgencyDias: number | null; pct: number;
+  subtarefas: { total: number; concluidas: number; pendentes: number };
   counts: { total: number; porStatus: Record<string, number> };
   porTipoModelo: TipoModeloRow[];
   cores: string[];
@@ -39,48 +41,46 @@ interface ResumoData {
   fetchedAt: string;
 }
 
-// ─── Vocabulário visual ──────────────────────────────────────────────────────
-// Regra do painel: cinza=pendente, âmbar=produção, verde=concluído, azul=expedido.
-// Vermelho é reservado para alarme (atrasado/parado) — nunca é cor de etapa.
-
-const URGENCY_STRIPE: Record<Urgency, string> = {
-  atrasado: 'border-l-red-600',
-  parado:   'border-l-red-600',
-  prod:     'border-l-amber-600',
-  pend:     'border-l-slate-400',
-  concl:    'border-l-emerald-600',
-  exped:    'border-l-blue-600',
+const iconesCategoria: Record<keyof ResumoData['niveis'], string> = {
+  projetos: 'M2 20h20M4 20V4h10v16m0-11h6v11M8 8h2m-2 4h2m-2 4h2',
+  caixilhos: 'M3 4h18v16H3zM12 4v16M3 10h18',
+  marcos: 'M3 3h18v18H3zM7 7h10v10H7z',
+  folhas: 'M8 17H3V2h12v5M8 7h12v15H8zM17 13v3M11 12l2-2',
 };
 
-function urgencyPill(p: ProjetoNode): { label: string; cls: string } {
-  const cores: Record<Urgency, string> = {
-    atrasado: 'bg-red-100 text-red-700',
-    parado:   'bg-red-100 text-red-700',
-    prod:     'bg-amber-100 text-amber-700',
-    pend:     'bg-slate-200 text-slate-600',
-    concl:    'bg-emerald-100 text-emerald-700',
-    exped:    'bg-blue-100 text-blue-700',
-  };
-  const labels: Record<Urgency, string> = {
-    atrasado: `Atrasado ${p.urgencyDias ?? '?'}d`,
-    parado:   `Parado ${p.urgencyDias ?? '?'}d`,
-    prod:     'Em produção',
-    pend:     'Pendente',
-    concl:    'Concluído',
-    exped:    'Expedido',
-  };
-  return { label: labels[p.urgency], cls: cores[p.urgency] };
+function progressoCategoria(id: keyof ResumoData['niveis'], { total, porStatus }: LevelTotals) {
+  const prontos = (porStatus.Concluido ?? 0) + (porStatus.Expedido ?? 0);
+  const pendentes = porStatus['Tarefas Pendentes'] ?? 0;
+  const emCurso = id === 'projetos' || id === 'caixilhos'
+    ? (porStatus['Em Andamento'] ?? 0)
+    : null;
+  return { total, prontos, pendentes, emCurso };
 }
 
-const FILTERS: Array<{ id: string; label: string; match: (p: ProjetoNode) => boolean }> = [
-  { id: 'todos', label: 'Todos',        match: () => true },
-  { id: 'risco', label: '⚠ Em risco',   match: (p) => p.urgency === 'atrasado' || p.urgency === 'parado' },
-  { id: 'prod',  label: 'Em produção',  match: (p) => p.urgency === 'prod' },
-  { id: 'pend',  label: 'Pendentes',    match: (p) => p.urgency === 'pend' },
-  { id: 'concl', label: 'Concluídos',   match: (p) => p.urgency === 'concl' },
-  { id: 'exped', label: 'Expedidos',    match: (p) => p.urgency === 'exped' },
-];
+const diaLocal = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' });
+function dia(iso: string) {
+  if (!Number.isFinite(Date.parse(iso))) return NaN;
+  const data = iso.length === 10 ? iso : diaLocal.format(new Date(iso));
+  return Date.parse(data) / 86400000;
+}
 
+function classificar(p: ProjetoNode, hoje: number) {
+  const { total, pendentes: faltam, concluidas } = p.subtarefas;
+  const pronto = total > 0 && concluidas === total;
+  const prazo = p.duedate ? dia(p.duedate) - hoje : Infinity;
+  const atraso = faltam > 0 && (prazo < 0 || (!p.duedate && p.urgency === 'atrasado'));
+  const perto = faltam > 0 && prazo >= 0 && prazo <= 3;
+  const dias = p.lastMove ? hoje - dia(p.lastMove) : p.urgency === 'parado' ? p.urgencyDias : null;
+  const parado = faltam > 0 && (p.urgency === 'parado' || (dias != null && dias > 7));
+  const risco = atraso || perto || parado;
+  const ordem = atraso ? 0 : perto ? 1 : parado ? 2 : faltam ? 3 : 4;
+  const aviso = [
+    atraso ? 'Prazo vencido' : perto ? prazo === 0 ? 'Vence hoje' : prazo === 1 ? 'Vence amanhã' : `Vence em ${prazo} dias` : '',
+    parado ? dias && dias > 0 ? `Sem movimento há ${dias} dias` : 'Sem movimento recente' : '',
+  ].filter(Boolean).join(' · ');
+  return { p, risco, ordem, prazo, aviso, pronto, atraso, parado };
+}
+type Linha = ReturnType<typeof classificar>;
 function nf(n: number) {
   return n.toLocaleString('pt-BR');
 }
@@ -93,13 +93,6 @@ function fmtData(iso: string | null) {
 
 // ─── Peças visuais ───────────────────────────────────────────────────────────
 
-function orderedStatuses(porStatus: Record<string, number>): string[] {
-  const extras = Object.keys(porStatus).filter(
-    (s) => !STATUS_ORDER.includes(s as (typeof STATUS_ORDER)[number]),
-  );
-  return [...STATUS_ORDER, ...extras].filter((s) => (porStatus[s] ?? 0) > 0);
-}
-
 function Dot({ status }: { status: string }) {
   const map = STATUS_CHART;
   return (
@@ -107,179 +100,102 @@ function Dot({ status }: { status: string }) {
   );
 }
 
-function StackedBar({
-  porStatus, total, height,
-}: {
-  porStatus: Record<string, number>; total: number; height: string;
-}) {
-  if (total === 0) return null;
-  const map = STATUS_CHART;
-  const statuses = orderedStatuses(porStatus);
+function Barra({ total, concluidas }: ProjetoNode['subtarefas']) {
+  const percentual = total > 0 ? 100 * concluidas / total : 0;
+  const rotulo = percentual > 99 && percentual < 100 ? '>99' : Math.round(percentual);
   return (
-    <div className={`flex ${height} rounded-full overflow-hidden gap-[2px]`} role="img"
-      aria-label={statuses.map((s) => `${s}: ${porStatus[s]}`).join(', ')}>
-      {statuses.map((s) => (
-        <div
-          key={s}
-          title={`${s} — ${porStatus[s]}`}
-          className={`${map[s] ?? map[OUTROS]} first:rounded-l-full last:rounded-r-full`}
-          style={{ width: `${((porStatus[s] ?? 0) / total) * 100}%` }}
-        />
-      ))}
+    <div className={styles.trilho} role="progressbar" aria-label="Subtarefas concluídas"
+      aria-valuenow={percentual} aria-valuemin={0} aria-valuemax={100}>
+      <div><span style={{ width: `${percentual}%` }} /></div>
+      <strong>{rotulo}%</strong>
     </div>
   );
 }
 
-/**
- * Indicador do topo. Na TV rótulo e número dividem a mesma linha de base —
- * a faixa cai de ~150px para ~80px, e a altura vai para os cards.
- */
-function Kpi({
-  dot, label, value, valueCls = '', sub, tv, theme, alert = '', children,
-}: {
-  dot: React.ReactNode; label: string; value: React.ReactNode; valueCls?: string;
-  sub: React.ReactNode; tv: boolean; theme: Theme; alert?: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div className={`rounded-xl border ${tv ? 'p-3' : 'p-4'} ${theme.card} ${alert}`}>
-      <div className={tv ? 'flex items-baseline justify-between gap-2' : ''}>
-        <p className={`flex items-center gap-1.5 font-semibold uppercase tracking-wider whitespace-nowrap ${theme.faint} ${tv ? 'text-sm' : 'text-[11px]'}`}>
-          {dot} {label}
-        </p>
-        <p className={`font-bold tabular-nums ${tv ? 'text-4xl' : 'text-4xl mt-1'} ${valueCls}`}>{value}</p>
-      </div>
-      <p className={`${theme.muted} mt-1 tabular-nums ${tv ? 'text-sm' : 'text-xs'}`}>{sub}</p>
-      {children}
-    </div>
-  );
+type CardSize = 'tv' | 'desk';
+
+interface Theme { muted: string; faint: string; divider: string }
+
+const ordemLocal = new Intl.Collator('pt-BR', { numeric: true });
+
+function corLocal(codigo: string) {
+  switch (codigo[0]) {
+    case 'C': return '#075E70';
+    case 'D': return '#53438B';
+    case 'P': return '#895000';
+    case '—': return '#858994';
+    default: return '#39414C';
+  }
 }
 
-// ─── Card de projeto ─────────────────────────────────────────────────────────
+// Opções de customfield_10093 no Jira (editmeta.allowedValues).
+function localValido(valor?: string | null) {
+  const codigo = valor?.trim().toUpperCase() ?? '';
+  return /^(?:[CD]0[1-8]|P0[1-5])$/.test(codigo) ? codigo : '';
+}
 
-/** TV destaque (grande, 5 colunas) · TV resto (denso, 6 colunas) · desktop */
-type CardSize = 'tv' | 'tvCompact' | 'desk';
-
-const CARD_TYPO: Record<CardSize, {
-  pad: string; cliente: string; meta: string; pct: string;
-  bar: string; info: string; chip: string;
-}> = {
-  // Padding e info enxutos na TV: as duas linhas reservadas para localização
-  // custam altura, e ela sai daqui — não de cortar códigos de localização.
-  tv:        { pad: 'px-5 pt-3 pb-3',   cliente: 'text-2xl', meta: 'text-base',   pct: 'text-4xl', bar: 'h-4',   info: 'text-base',   chip: 'text-lg'     },
-  tvCompact: { pad: 'px-3 pt-2 pb-2',   cliente: 'text-base',meta: 'text-[11px]', pct: 'text-xl',  bar: 'h-2',   info: 'text-[11px]', chip: 'text-[11px]' },
-  desk:      { pad: 'px-4 pt-3.5 pb-3', cliente: 'text-sm',  meta: 'text-[11px]', pct: 'text-xl',  bar: 'h-2.5', info: 'text-[11px]', chip: 'text-[11px]' },
-};
-
-interface Theme { card: string; muted: string; faint: string; divider: string }
-
-/**
- * Ciano preenchido: é onde a peça está, o dado que manda alguém andar até um
- * lugar, então precisa saltar. Fora do vocabulário de status de propósito —
- * cinza/âmbar/verde/azul significam etapa e vermelho é alarme; ciano é o único
- * hue que passou a separação CVD contra todos os cinco (skill dataviz).
- * Contraste sobre o card branco: 5.4:1 do chip e do texto branco dentro dele.
- */
-const LOC_CHIP = 'bg-cyan-700 text-white';
-
-/**
- * Localizações não repetidas dos quadros do projeto.
- *
- * Na TV a faixa tem altura fixa de duas linhas de chip e corta o excedente, em
- * vez de mostrar poucos chips e um "+N": vale mais ver o máximo de códigos que
- * cabem do que saber que existem outros. Como o flex-wrap só põe chips inteiros
- * numa linha, o corte nunca parte um chip pelo meio. A altura fixa também
- * mantém todos os cards iguais, independente de quantos códigos cada projeto
- * tem — é o que garante as 3 linhas de 5 dentro de 1080p.
- */
-// 70px = 2 chips de 32px + o gap-1.5 (6px) entre as linhas. Medido, não estimado:
-// com 62px a segunda linha aparecia cortada pela metade.
-const LOC_ALTURA: Record<CardSize, string> = {
-  tv:        'h-[70px] overflow-hidden content-start',
-  tvCompact: 'h-[22px] overflow-hidden content-start',
-  desk:      '',
-};
-
-function Locais({ locais, size }: { locais: string[]; size: CardSize }) {
-  if (locais.length === 0) return null;
-  const t = CARD_TYPO[size];
-  return (
-    <p
-      className={`flex flex-wrap items-start gap-1.5 mt-2 ${t.chip} ${LOC_ALTURA[size]}`}
-      aria-label={`Localizações dos quadros: ${locais.join(', ')}`}
-    >
-      {locais.map((l) => (
-        <span
-          key={l}
-          className={`rounded px-2 py-0.5 font-mono font-bold tracking-wide whitespace-nowrap ${LOC_CHIP}`}
-        >
-          {l}
-        </span>
-      ))}
-    </p>
-  );
+function locaisDoProjeto(p: ProjetoNode) {
+  const codigos = new Set<string>();
+  for (const valor of [...(p.locais ?? []), ...p.quadros.map(q => q.loc)]) {
+    const codigo = localValido(valor);
+    if (codigo) codigos.add(codigo);
+  }
+  return Array.from(codigos).sort(ordemLocal.compare);
 }
 
 function ProjetoCard({
-  p, size, theme, expanded, onToggle,
+  linha, size, theme, expanded, onToggle,
 }: {
-  p: ProjetoNode; size: CardSize; theme: Theme;
+  linha: Linha; size: CardSize; theme: Theme;
   expanded?: boolean; onToggle?: () => void;
 }) {
-  const t = CARD_TYPO[size];
-  const pill = urgencyPill(p);
-  const prontos = (p.counts.porStatus['Concluido'] ?? 0) + (p.counts.porStatus['Expedido'] ?? 0);
-  // Vermelho é alarme, nunca cor de etapa: só atrasado/parado o usam
-  const alarme = p.urgency === 'atrasado'
-    ? `prazo ${fmtData(p.duedate)} vencido`
-    : p.urgency === 'parado'
-      ? `parado há ${p.urgencyDias ?? '?'}d`
-      : null;
-
+  const p = linha.p;
+  const locais = useMemo(() => locaisDoProjeto(p), [p]);
+  const { concluidas, pendentes, total } = p.subtarefas;
+  const { aviso, atraso, parado, prazo } = linha;
+  const destaquePrazo = prazo <= 0 ? styles.venceHojeOuVencido
+    : prazo <= 3 ? styles.venceEmBreve : undefined;
+  const nome = p.cliente || p.summary || p.key;
+  const alerta = atraso ? 'Vencido' : prazo === 0 ? 'Vence hoje'
+    : prazo <= 3 ? `Vence em ${prazo} d` : '';
+  const sinais = [alerta, parado && 'Parado'].filter(Boolean).join(' · ');
   return (
-    <article className={`rounded-xl border overflow-hidden border-l-4 ${theme.card} ${URGENCY_STRIPE[p.urgency]}`}>
-      <div className={t.pad}>
-        {/* Nome numa linha só, truncando: a linha economizada vai para as
-            localizações, que é onde a informação vale mais na operação */}
-        <p className={`font-semibold leading-tight truncate ${t.cliente}`}>
-          {p.cliente || p.summary || p.key}
-        </p>
-        <div className="flex items-baseline justify-between gap-2 mt-0.5">
-          <p className={`font-mono truncate ${theme.faint} ${t.meta}`}>
-            {p.key}{p.documento && ` · doc ${p.documento}`}
-          </p>
-          <span className={`rounded-full px-2.5 py-0.5 font-bold uppercase tracking-wide whitespace-nowrap shrink-0 ${t.meta} ${pill.cls}`}>
-            {pill.label}
-          </span>
-        </div>
-
-        <div className={`flex items-center gap-2.5 ${size === 'tv' ? 'mt-2' : 'mt-3'}`}>
-          <span className={`font-bold tabular-nums ${t.pct}`}>{p.pct}%</span>
-          <div className="flex-1">
-            <StackedBar porStatus={p.counts.porStatus} total={p.counts.total} height={t.bar} />
-          </div>
-        </div>
-
-        <p className={`flex flex-wrap gap-x-3 mt-2 tabular-nums ${theme.muted} ${t.info}`}>
-          {p.counts.total > 0
-            ? <span>{p.counts.total} quadros · {prontos} prontos</span>
-            : <span>Sem quadros</span>}
-          {/* Última movimentação em todos os cards, não só nos de alarme */}
-          {p.lastMove && <span>últ. mov. {fmtData(p.lastMove)}</span>}
-          {alarme
-            ? <span className="font-semibold text-red-600">{alarme}</span>
-            : p.duedate && <span className="font-semibold">prazo {fmtData(p.duedate)}</span>}
-        </p>
-
-        <Locais locais={p.locais} size={size} />
+    <article className={styles.project} tabIndex={size === 'tv' ? 0 : undefined}>
+      <div className={styles.identity}>
+        <h3 title={nome}>{nome}</h3>
+        <span className="font-mono text-slate-600">{p.key}</span>
+        {aviso && <b className={atraso || parado ? 'text-red-700' : 'text-amber-800'}
+          title={aviso} aria-label={aviso}>{sinais}</b>}
       </div>
+      <div className={styles.progress}>
+        <strong>{!total ? 'Sem subtarefas' : concluidas === total ? 'Concluído'
+          : `${nf(pendentes)} ${pendentes === 1 ? 'pendente' : 'pendentes'}`}</strong>
+        {!!total && <span>{nf(concluidas)} de {nf(total)} concluídas</span>}
+      </div>
+      <Barra {...p.subtarefas} />
+      <div className={styles.dates}>
+        <span>Prazo <b className={destaquePrazo}>{fmtData(p.duedate) || '—'}</b></span>
+        <span>Mov. <b>{fmtData(p.lastMove) || '—'}</b></span>
+      </div>
+      <p className="mt-1 break-words text-gray-600">
+        Locais:{' '}
+        {(locais.length ? locais : ['—']).map((codigo, i) => (
+          <span key={codigo}>
+            {i > 0 && ', '}
+            <span className="font-mono font-semibold tracking-wide" style={{ color: corLocal(codigo) }}>
+              {codigo}
+            </span>
+          </span>
+        ))}
+      </p>
+      {p.documento && <p className="text-slate-600 break-words">Doc. {p.documento}</p>}
 
       {size === 'desk' && onToggle && (
         <>
           <button
             onClick={onToggle}
             aria-expanded={!!expanded}
-            className={`w-full border-t py-1.5 text-xs font-semibold ${theme.divider} ${theme.faint} hover:text-slate-700`}
+            className={`w-full mt-2 py-2 text-sm font-semibold ${theme.divider} ${theme.faint} hover:text-slate-700`}
           >
             {expanded ? 'Detalhes ▴' : 'Detalhes ▾'}
           </button>
@@ -326,13 +242,13 @@ function ProjetoCard({
                           <td className="py-1 px-2 font-mono">{q.key}</td>
                           <td className="py-1 px-2">{q.modelo}</td>
                           <td className="py-1 px-2">{q.tipo}</td>
-                          <td className="py-1 px-2 font-mono">{q.loc}</td>
+                          <td className="py-1 px-2 font-mono">{localValido(q.loc) || '—'}</td>
                           <td className="py-1 px-2 text-right tabular-nums whitespace-nowrap">
                             {q.largura && q.altura ? `${q.largura}×${q.altura}` : ''}
                           </td>
                           <td className="py-1 px-2 whitespace-nowrap">
-                            <span className="inline-flex items-center gap-1"><Dot status={q.status} />
-                              {q.status === 'Tarefas Pendentes' ? 'Pendente' : q.status === 'Em Andamento' ? 'Produção' : q.status}
+                            <span className="inline-flex items-center gap-1">
+                              {q.status === 'Concluido' ? 'Concluído' : q.status === 'Tarefas Pendentes' ? 'Pendente' : '—'}
                             </span>
                           </td>
                         </tr>
@@ -357,21 +273,20 @@ function ProjetoCard({
 export default function ResumoClient({ tv }: { tv: boolean }) {
   const [data, setData] = useState<ResumoData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   const [updatedAt, setUpdatedAt] = useState('');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const [filtro, setFiltro] = useState('todos');
-  const [busca, setBusca] = useState('');
   const inFlight = useRef(false);
 
   const load = useCallback(async () => {
     if (inFlight.current) return;
     inFlight.current = true;
-    setLoading(true);
     try {
       const res = await fetch('/api/resumo');
       const json = await res.json().catch(() => null);
       if (!res.ok || json?.error) throw new Error(json?.error ?? `HTTP ${res.status}`);
+      if (json.projetos.some((p: ProjetoNode) => !p.subtarefas)) {
+        throw new Error('Aguardando a atualização dos totais de subtarefas.');
+      }
       setData(json);
       setError(null);
       marcarSucesso();
@@ -380,77 +295,72 @@ export default function ResumoClient({ tv }: { tv: boolean }) {
       setError(String(e));
     } finally {
       inFlight.current = false;
-      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     load();
-    if (!tv) return;
     const id = setInterval(() => { if (!document.hidden) load(); }, POLL_MS);
     return () => clearInterval(id);
-  }, [load, tv]);
+  }, [load]);
 
-  // Tema claro, um só para TV e desktop: o que cresce na TV é a tipografia
-  // (CARD_TYPO), não o contraste. Cinzas um passo mais escuros que o padrão do
-  // desktop antigo — o painel é lido de longe, e slate-400 some a 3 metros.
-  const surface = 'bg-slate-200 text-slate-900';
-  const card    = 'bg-white border-slate-200 shadow-sm';
+  const surface = 'bg-[#eff0f1] text-slate-900';
+  const card    = 'bg-slate-50 border-transparent border-t-slate-300';
   const muted   = 'text-slate-600';
   const faint   = 'text-slate-500';
   const divider = 'border-slate-200';
   const theme   = { card, muted, faint, divider };
 
-  const projetosVisiveis = useMemo(() => {
-    if (!data) return [];
-    const f = FILTERS.find((x) => x.id === filtro) ?? FILTERS[0];
-    const q = busca.trim().toLowerCase();
-    return data.projetos.filter((p) =>
-      f.match(p) &&
-      (!q || `${p.cliente} ${p.key} ${p.documento} ${p.summary}`.toLowerCase().includes(q)),
-    );
-  }, [data, filtro, busca]);
+  const linhas = useMemo(() => {
+    const hoje = dia(new Date().toISOString());
+    return (data?.projetos ?? []).map(p => classificar(p, hoje));
+  }, [data]);
+  const ativos = linhas.filter(l => !l.pronto && l.p.subtarefas.total)
+    .sort((a,b) => a.ordem - b.ordem || a.prazo - b.prazo);
+  const fechados = linhas.filter(l => l.pronto);
+  const vazios = linhas.filter(l => !l.p.subtarefas.total);
+  const grid = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!tv) return;
+    function navegar(e: KeyboardEvent) {
+      const el = grid.current;
+      if (!el || !['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+      const cards = Array.from(el.querySelectorAll('article'));
+      if (!cards.length) return;
+      const i = cards.findIndex(c => c === document.activeElement);
+      const cols = getComputedStyle(el).gridTemplateColumns.split(' ').length;
+      const delta = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' ? cols : -cols;
+      const next = i < 0 ? 0 : Math.max(0, Math.min(cards.length - 1, i + delta));
+      e.preventDefault();
+      cards[next].focus({ preventScroll: true });
+      cards[next].scrollIntoView({ block: 'nearest' });
+    }
+    window.addEventListener('keydown', navegar);
+    return () => window.removeEventListener('keydown', navegar);
+  }, [tv]);
 
-  // Na TV não há filtro nem busca, então o corte por destaqueCount é fiel à API.
-  // No desktop a lista fica plana — o corte não sobreviveria ao filtro.
-  const destaque = tv ? projetosVisiveis.slice(0, data?.destaqueCount ?? 0) : [];
-  const resto    = tv ? projetosVisiveis.slice(data?.destaqueCount ?? 0) : projetosVisiveis;
+  const grade = (lista: Linha[]) => (
+    <div ref={lista === ativos ? grid : undefined} className={styles.grid}>
+      {lista.map(l => <ProjetoCard key={l.p.key} linha={l} size={tv ? 'tv' : 'desk'} theme={theme}
+        expanded={!!expanded[l.p.key]}
+        onToggle={() => setExpanded(e => ({...e, [l.p.key]: !e[l.p.key]}))} />)}
+    </div>
+  );
 
   const k = data?.kpis;
 
   return (
     <div className={`min-h-screen ${surface}`}>
-      <div className={`mx-auto ${tv ? 'p-3 space-y-2' : 'p-4 md:p-6 space-y-4 max-w-6xl'}`}>
-
-        {/* Barra do topo — na TV uma linha só, para sobrar altura para os cards */}
-        <header className={`flex flex-wrap items-center gap-3 ${tv ? 'items-baseline' : ''}`}>
-          <div className={tv ? 'mr-auto flex items-baseline gap-3' : 'mr-auto'}>
-            <h1 className={`font-bold leading-tight tracking-tight ${tv ? 'text-2xl' : 'text-xl'}`}>
-              Resumo da Produção
-            </h1>
-            <p className={`${muted} ${tv ? 'text-base' : 'text-xs'}`}>
-              Shine Windows{updatedAt && ` · atualizado às ${updatedAt}`}
-            </p>
-          </div>
-          {!tv && (
-            <>
-              <input
-                type="search"
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-                placeholder="🔍 Buscar cliente ou código…"
-                aria-label="Buscar cliente ou código"
-                className={`rounded-lg border px-3 py-2 text-sm min-w-60 outline-none focus:ring-2 focus:ring-slate-400 ${card}`}
-              />
-              <button
-                onClick={load}
-                disabled={loading}
-                className="bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-40 active:bg-slate-700"
-              >
-                {loading ? 'Atualizando…' : 'Atualizar'}
-              </button>
-            </>
-          )}
+      <div className={styles.board} data-tv={tv}>
+        <header className={styles.header}>
+          <img src="/shine.svg" alt="Shine PVC" width="90" height="37" />
+          <h1>Resumo da Produção</h1>
+          <span className="mr-auto text-slate-600">{updatedAt && `Atualizado às ${updatedAt}`}</span>
+          {k && <div className={styles.metrics}>
+            <span><b>{nf(k.quadrosProntos)}/{nf(k.quadrosTotal)}</b> prontos · <b>{k.conclusaoPct}%</b></span>
+            <span><b>{k.expedidosHoje ?? '—'}</b> expedidos hoje</span>
+            <span><b>{nf(k.emProducao.quadrosFila)}</b> na fila</span>
+          </div>}
         </header>
 
         {/* Erro */}
@@ -467,176 +377,48 @@ export default function ResumoClient({ tv }: { tv: boolean }) {
 
         {data && k && (
           <>
-            {/* KPIs executivos */}
-            <section className={`grid gap-3 ${tv ? 'grid-cols-4' : 'grid-cols-2 xl:grid-cols-4'}`} aria-label="Indicadores">
-              <Kpi
-                tv={tv} theme={theme}
-                dot={<Dot status="Concluido" />}
-                label="Conclusão geral"
-                valueCls="text-emerald-600"
-                value={<>{k.conclusaoPct}<span className={`font-semibold ${tv ? 'text-xl' : 'text-base'}`}>%</span></>}
-                sub={<>{nf(k.quadrosProntos)} de {nf(k.quadrosTotal)} quadros produzidos</>}
-              >
-                <div className="h-1.5 rounded-full mt-2 overflow-hidden bg-slate-200">
-                  <div className="h-full rounded-full bg-emerald-600" style={{ width: `${k.conclusaoPct}%` }} />
-                </div>
-              </Kpi>
-
-              <Kpi
-                tv={tv} theme={theme}
-                dot={<span className="inline-block w-2 h-2 rounded-full shrink-0 bg-red-600" aria-hidden />}
-                label="Projetos em risco"
-                alert={k.risco.total > 0 ? '!border-red-600' : ''}
-                valueCls={k.risco.total > 0 ? 'text-red-600' : ''}
-                value={k.risco.total}
-                sub={<>{k.risco.parados} parados &gt; 7 dias · {k.risco.atrasados} com prazo vencido</>}
-              />
-
-              <Kpi
-                tv={tv} theme={theme}
-                dot={<Dot status="Expedido" />}
-                label="Expedidos"
-                valueCls="text-blue-600"
-                value={k.expedidosHoje ?? '—'}
-                sub={<>hoje · {k.expedidosSemana ?? '—'} nos últimos 7 dias</>}
-              />
-
-              <Kpi
-                tv={tv} theme={theme}
-                dot={<Dot status="Em Andamento" />}
-                label="Em produção agora"
-                value={<>{k.emProducao.projetos} <span className={`font-semibold ${muted} ${tv ? 'text-xl' : 'text-base'}`}>projetos</span></>}
-                sub={<>{nf(k.emProducao.caixilhos)} caixilhos · {nf(k.emProducao.quadrosFila)} quadros na fila</>}
-              />
-            </section>
-
-            {/* Visão geral — hierarquia pelo campo Modelo do Jira */}
-            {(() => {
-              const niveis = [
-                ['Projetos',  'Epic',    data.niveis.projetos],
-                ['Caixilhos', 'Task',    data.niveis.caixilhos],
-                ['Marcos',    'Subtask', data.niveis.marcos],
-                ['Folhas',    'Subtask', data.niveis.folhas],
-              ] as Array<[string, string, LevelTotals]>;
-              const resumoStatuses = (t: LevelTotals) =>
-                orderedStatuses(t.porStatus).map((s) => `${t.porStatus[s]} ${s === 'Tarefas Pendentes' ? 'pend' : s === 'Em Andamento' ? 'prod' : s === 'Concluido' ? 'concl' : s === 'Expedido' ? 'exped' : s.toLowerCase()}`).join(' · ');
-
-              // Na TV: uma faixa de 4 colunas, sem título nem legenda — as mesmas
-              // cores se repetem nas barras de cada card, com os números escritos
-              return (
-                <section className={`rounded-xl border ${tv ? 'p-3' : 'p-4 space-y-2.5'} ${card}`} aria-label="Visão geral por nível">
-                  {tv ? (
-                    <div className="grid grid-cols-4 gap-x-5">
-                      {niveis.map(([label, , t]) => (
-                        <div key={label} className="space-y-1">
-                          <p className="flex items-baseline gap-1.5 text-sm whitespace-nowrap">
-                            <b className="tabular-nums text-slate-900">{nf(t.total)}</b>
-                            <span className={muted}>{label}</span>
-                            <span className={`tabular-nums truncate ${faint}`}>{resumoStatuses(t)}</span>
-                          </p>
-                          <StackedBar porStatus={t.porStatus} total={t.total} height="h-3" />
-                        </div>
-                      ))}
+            <section aria-label="Volume por etapa" className={styles.levels}>
+              {(['projetos', 'caixilhos', 'marcos', 'folhas'] as const).map(id => {
+                const { total, prontos, pendentes, emCurso } = progressoCategoria(id, data.niveis[id]);
+                return (
+                  <div key={id}>
+                    <div className="flex justify-between items-baseline gap-1 flex-wrap">
+                      <h2 className="relative pl-6 capitalize font-semibold">
+                        <svg className="absolute left-0 top-1/2 -translate-y-1/2" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"
+                          fill="none" stroke="currentColor" strokeWidth="1.8"
+                          strokeLinecap="round" strokeLinejoin="round">
+                          <path d={iconesCategoria[id]} />
+                        </svg>
+                        {id}
+                      </h2>
+                      <b>{emCurso === null
+                        ? `${nf(pendentes)} ${pendentes === 1 ? 'pendente' : 'pendentes'}`
+                        : `${nf(pendentes + emCurso)} a concluir`}</b>
                     </div>
-                  ) : (
-                    <>
-                      <h2 className="font-semibold text-sm">Visão geral</h2>
-                      {niveis.map(([label, jira, t]) => (
-                        <div key={label} className="grid grid-cols-[110px_1fr] md:grid-cols-[130px_1fr_max-content] gap-x-3 gap-y-1 items-center">
-                          <span className={`font-semibold text-xs ${muted}`}>
-                            <b className="tabular-nums text-slate-800">{nf(t.total)}</b> {label}
-                            <span className={`ml-1 text-[9px] border rounded px-1 align-middle ${faint} ${divider}`}>{jira}</span>
-                          </span>
-                          <StackedBar porStatus={t.porStatus} total={t.total} height="h-3.5" />
-                          <span className={`hidden md:block whitespace-nowrap tabular-nums text-[11px] ${faint}`}>
-                            {resumoStatuses(t)}
-                          </span>
-                        </div>
-                      ))}
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[11px] text-slate-600">
-                        {STATUS_ORDER.map((s) => (
-                          <span key={s} className="flex items-center gap-1.5">
-                            <Dot status={s} />
-                            {s === 'Tarefas Pendentes' ? 'Pendente' : s === 'Em Andamento' ? 'Em produção' : s === 'Concluido' ? 'Concluído' : s}
-                          </span>
-                        ))}
-                      </div>
-                      <p className={`${faint} text-[11px]`}>
-                        Classificação pelo campo <b className={muted}>Modelo</b> do Jira: Projeto · Caixilho · Marco · Folha.
-                      </p>
-                    </>
-                  )}
-                </section>
-              );
-            })()}
-
-            {/* Filtros */}
-            {!tv && (
-              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar projetos">
-                <span className={`text-xs font-semibold ${faint}`}>Projetos</span>
-                {FILTERS.map((f) => {
-                  const n = data.projetos.filter(f.match).length;
-                  const on = filtro === f.id;
-                  const isRisco = f.id === 'risco';
-                  return (
-                    <button
-                      key={f.id}
-                      onClick={() => setFiltro(f.id)}
-                      className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-                        on
-                          ? isRisco ? 'bg-red-600 border-red-600 text-white' : 'bg-slate-800 border-slate-800 text-white'
-                          : isRisco ? 'border-red-600 text-red-600 bg-white' : `${card} ${muted}`
-                      }`}
-                    >
-                      {f.label} <span className="opacity-60 tabular-nums">{n}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Grade de projetos: recém-concluídos primeiro, resto por urgência */}
-            {tv ? (
-              <>
-                {destaque.length > 0 && (
-                  <section
-                    className="grid gap-2.5 items-start grid-cols-3 2xl:grid-cols-5"
-                    aria-label="Projetos com conclusão mais recente"
-                  >
-                    {destaque.map((p) => (
-                      <ProjetoCard key={p.key} p={p} size="tv" theme={theme} />
-                    ))}
-                  </section>
-                )}
-                {resto.length > 0 && (
-                  <section
-                    className="grid gap-2 items-start grid-cols-4 2xl:grid-cols-6"
-                    aria-label="Demais projetos por urgência"
-                  >
-                    {resto.map((p) => (
-                      <ProjetoCard key={p.key} p={p} size="tvCompact" theme={theme} />
-                    ))}
-                  </section>
-                )}
-              </>
-            ) : (
-            <section
-              className="grid gap-3 items-start grid-cols-1 md:grid-cols-2 xl:grid-cols-3"
-              aria-label="Projetos"
-            >
-              {projetosVisiveis.map((p) => (
-                <ProjetoCard
-                  key={p.key}
-                  p={p}
-                  size="desk"
-                  theme={theme}
-                  expanded={!!expanded[p.key]}
-                  onToggle={() => setExpanded((e) => ({ ...e, [p.key]: !e[p.key] }))}
-                />
-              ))}
+                    <p className="text-slate-600">
+                      {id === 'projetos' || id === 'caixilhos'
+                        ? `${nf(emCurso ?? 0)} em produção · ${nf(prontos)}/${nf(total)} prontos`
+                        : `${nf(prontos)}/${nf(total)} ${id === 'folhas' ? 'prontas' : 'prontos'}`}
+                    </p>
+                  </div>
+                );
+              })}
             </section>
-            )}
-            {projetosVisiveis.length === 0 && (
+            <div className={styles.tools}>
+              <h2 className="font-bold">A concluir · {ativos.length}</h2>
+              {ativos.some(l => l.risco) && <b className="text-red-700">{ativos.filter(l => l.risco).length} com alerta</b>}
+              {tv && <span className="ml-auto text-slate-600">Use as setas para navegar</span>}
+            </div>
+            {grade(ativos)}
+            <footer className={styles.footer}>
+              <h2>Fechamento e expedição</h2>
+              <span>Projetos concluídos <b>{fechados.length}</b></span>
+              <span>Sem subtarefas <b>{vazios.length}</b></span>
+              <span>Expedidos em 7 dias <b>{k.expedidosSemana ?? '—'}</b></span>
+            </footer>
+            {!tv && !!fechados.length && grade(fechados)}
+            {!tv && !!vazios.length && grade(vazios)}
+            {linhas.length === 0 && (
               <p className={`text-center py-10 ${faint}`}>Nenhum projeto encontrado.</p>
             )}
 
@@ -660,3 +442,4 @@ export default function ResumoClient({ tv }: { tv: boolean }) {
     </div>
   );
 }
+

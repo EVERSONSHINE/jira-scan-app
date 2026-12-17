@@ -90,7 +90,7 @@ export async function GET() {
 
     interface Row {
       key: string; summary: string; status: string; parentKey: string;
-      modeloRaw: string; nivel: 'projeto' | 'caixilho' | 'quadro';
+      subtask: boolean; modeloRaw: string; nivel: 'projeto' | 'caixilho' | 'quadro';
       tipo: string; modelo: string; loc: string; largura: string; altura: string;
       cor: string; cliente: string; documento: string;
       updated: string; duedate: string | null;
@@ -111,6 +111,7 @@ export async function GET() {
       else nivel = 'caixilho';
       return {
         key: i.key,
+        subtask: issuetype?.subtask === true,
         summary: String((f.summary as string) ?? ''),
         status: canonicalStatus(String((f.status as { name?: string })?.name ?? '')),
         parentKey: String((f.parent as { key?: string })?.key ?? ''),
@@ -155,11 +156,26 @@ export async function GET() {
       }
     }
 
+    // O Modelo identifica o quadro, mas apenas o tipo do Jira confirma uma subtarefa.
+    const porChave = new Map(rows.map(r => [r.key, r]));
+    const subtarefasPorProjeto = new Map<string, Row[]>();
+    for (const row of rows) {
+      if (!row.subtask) continue;
+      const pai = porChave.get(row.parentKey);
+      if (!pai) continue;
+      const chave = projetoKeys.has(pai.key) ? pai.key : pai.parentKey;
+      if (!projetoKeys.has(chave)) continue;
+      const lista = subtarefasPorProjeto.get(chave) ?? [];
+      lista.push(row);
+      subtarefasPorProjeto.set(chave, lista);
+    }
+
     const now = Date.now();
     const DAY = 86_400_000;
 
     const porUrgencia = projetoRows
       .map((p) => {
+        const subtarefas = subtarefasPorProjeto.get(p.key) ?? [];
         const caixilhos = caixilhosByProjeto.get(p.key) ?? [];
         const quadros = caixilhos.flatMap((c) => quadrosByCaixilho.get(c.key) ?? []);
         const porStatus = statusCount(quadros);
@@ -210,6 +226,11 @@ export async function GET() {
           urgencyDias,
           pct,
           counts: { total: quadros.length, porStatus },
+          subtarefas: {
+            total: subtarefas.length,
+            concluidas: subtarefas.filter(t => t.status === 'Concluido').length,
+            pendentes: subtarefas.filter(t => t.status === 'Tarefas Pendentes').length,
+          },
           porTipoModelo: groupTipoModelo(quadros),
           cores,
           locais,
