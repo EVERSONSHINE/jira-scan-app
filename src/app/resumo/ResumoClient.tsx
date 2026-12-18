@@ -391,7 +391,7 @@ export default function ResumoClient({ tv }: { tv: boolean }) {
           <aside className={styles.conclusao} role="status" aria-atomic="true">
             <img key={aviso.codigo} src="/janela.svg" alt="" width="144" height="144" />
             <div>
-              <strong>Peça concluída</strong>
+              <strong>Quadro concluído</strong>
               <p>{aviso.projeto} · {aviso.codigo}</p>
             </div>
           </aside>
