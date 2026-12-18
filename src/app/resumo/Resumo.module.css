@@ -173,3 +173,27 @@
   font-size: 1.05em;
   line-height: 1.15;
 }
+
+/* A TV pode informar uma largura de tablet mesmo em tela cheia. */
+.board[data-tv="true"] .grid,
+.board[data-tv="true"] .levels {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1549px) {
+  .board[data-tv="true"] {
+    padding-inline: 1.25vw;
+    font-size: clamp(12px, 1.18vw, 17px);
+  }
+  .board[data-tv="true"] .grid { gap: .7em; }
+  .board[data-tv="true"] .project { padding: .75em; }
+  .board[data-tv="true"] .identity { grid-template-columns: 1fr auto; }
+  .board[data-tv="true"] .identity h3 { grid-column: 1 / -1; }
+  .board[data-tv="true"] .identity b { max-width: none; }
+  .board[data-tv="true"] .progress strong { font-size: 1.42em; }
+  .board[data-tv="true"] .levels > div { padding-inline: .6em; }
+}
+@media (max-width: 1150px) {
+  .board[data-tv="true"] .progress { flex-direction: column; }
+  .board[data-tv="true"] .dates { flex-wrap: wrap; }
+}
