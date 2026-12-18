@@ -270,8 +270,43 @@ function ProjetoCard({
 
 // ─── Componente principal ────────────────────────────────────────────────────
 
+function useConclusoes(data: ResumoData | null) {
+  const anteriores = useRef(new Map<string, string>());
+  const [fila, setFila] = useState<{ codigo: string; projeto: string }[]>([]);
+  const aviso = fila[0];
+
+  useEffect(() => {
+    if (!data) return;
+    const atuais = new Map<string, string>();
+    const novas = new Map<string, string>();
+    for (const projeto of data.projetos) {
+      for (const quadro of projeto.quadros) {
+        atuais.set(quadro.key, quadro.status);
+        const antes = anteriores.current.get(quadro.key);
+        if (antes && antes !== 'Concluido' && quadro.status === 'Concluido') {
+          novas.set(quadro.key, projeto.cliente || projeto.summary || projeto.key);
+        }
+      }
+    }
+    anteriores.current = atuais;
+    if (!novas.size || document.hidden) return;
+    const itens = Array.from(novas, ([codigo, projeto]) => ({ codigo, projeto }));
+    setFila(filaAtual => [...filaAtual, ...itens]);
+  }, [data]);
+
+  useEffect(() => {
+    if (!aviso) return;
+    // Encerra no visto verde, antes de o SVG reiniciar o ciclo de 8 segundos.
+    const timer = window.setTimeout(() => setFila(atual => atual.slice(1)), 7100);
+    return () => window.clearTimeout(timer);
+  }, [aviso]);
+
+  return aviso;
+}
+
 export default function ResumoClient({ tv }: { tv: boolean }) {
   const [data, setData] = useState<ResumoData | null>(null);
+  const aviso = useConclusoes(data);
   const [error, setError] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState('');
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -352,6 +387,15 @@ export default function ResumoClient({ tv }: { tv: boolean }) {
   return (
     <div className={`min-h-screen ${surface}`}>
       <div className={styles.board} data-tv={tv}>
+        {aviso && (
+          <aside className={styles.conclusao} role="status" aria-atomic="true">
+            <img key={aviso.codigo} src="/janela.svg" alt="" width="144" height="144" />
+            <div>
+              <strong>Peça concluída</strong>
+              <p>{aviso.projeto} · {aviso.codigo}</p>
+            </div>
+          </aside>
+        )}
         <header className={styles.header}>
           <img src="/shine.svg" alt="Shine PVC" width="90" height="37" />
           <h1>Resumo da Produção</h1>

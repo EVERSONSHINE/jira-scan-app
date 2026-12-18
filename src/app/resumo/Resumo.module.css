@@ -197,3 +197,35 @@
   .board[data-tv="true"] .progress { flex-direction: column; }
   .board[data-tv="true"] .dates { flex-wrap: wrap; }
 }
+
+.conclusao {
+  position: fixed;
+  z-index: 20;
+  right: 2vw;
+  bottom: 2vh;
+  display: flex;
+  align-items: center;
+  gap: .6em;
+  max-width: 96vw;
+  padding: .3em 1.25em .3em .5em;
+  border-radius: 14px;
+  background: #120c30;
+  color: white;
+  box-shadow: 0 6px 24px #120c3033;
+  pointer-events: none;
+}
+.conclusao img {
+  width: clamp(84px, 12vw, 220px);
+  height: auto;
+  flex: none;
+}
+.conclusao strong { font-size: 1.45em; color: #95edbf; }
+.conclusao p {
+  max-width: 26em;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
