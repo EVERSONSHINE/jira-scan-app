@@ -228,7 +228,8 @@ export async function GET() {
           counts: { total: quadros.length, porStatus },
           subtarefas: {
             total: subtarefas.length,
-            concluidas: subtarefas.filter(t => t.status === 'Concluido').length,
+            // A expedição não desfaz a conclusão da fabricação.
+            concluidas: subtarefas.filter(t => t.status === 'Concluido' || t.status === 'Expedido').length,
             pendentes: subtarefas.filter(t => t.status === 'Tarefas Pendentes').length,
           },
           porTipoModelo: groupTipoModelo(quadros),

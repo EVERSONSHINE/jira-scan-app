@@ -173,6 +173,11 @@ function ProjetoCard({
         {!!total && <span>{nf(concluidas)} de {nf(total)} concluídas</span>}
       </div>
       <Barra {...p.subtarefas} />
+      {pendentes > 0 && (p.status === 'Expedido' || p.status === 'Concluido') && (
+        <p className="mt-1 font-semibold text-amber-800">
+          Projeto {p.status === 'Expedido' ? 'expedido' : 'concluído'} · Conferir pendências no Jira
+        </p>
+      )}
       <div className={styles.dates}>
         <span>Prazo <b className={destaquePrazo}>{fmtData(p.duedate) || '—'}</b></span>
         <span>Mov. <b>{fmtData(p.lastMove) || '—'}</b></span>
@@ -248,7 +253,7 @@ function ProjetoCard({
                           </td>
                           <td className="py-1 px-2 whitespace-nowrap">
                             <span className="inline-flex items-center gap-1">
-                              {q.status === 'Concluido' ? 'Concluído' : q.status === 'Tarefas Pendentes' ? 'Pendente' : '—'}
+                              {q.status === 'Expedido' ? 'Expedido' : q.status === 'Concluido' ? 'Concluído' : q.status === 'Tarefas Pendentes' ? 'Pendente' : '—'}
                             </span>
                           </td>
                         </tr>
