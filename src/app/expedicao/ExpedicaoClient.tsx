@@ -73,12 +73,12 @@ export default function ExpedicaoClient({ data, errorAt, updatedAt, quadroExpedi
 
       {quadroExpedido && !v.showIdle && (
         <aside role="status" aria-atomic="true"
-          className="pointer-events-none fixed bottom-5 right-5 z-50 flex max-w-[95vw] items-center gap-3 rounded-2xl bg-[#120c30] px-5 py-2 text-white shadow-lg">
+          className="pointer-events-none fixed top-20 right-4 z-50 flex max-w-[95vw] items-center gap-2 md:flex-col md:text-center rounded-2xl bg-[#120c30] px-5 py-2 text-white shadow-lg">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img key={quadroExpedido} src="/caminhao.svg" alt="" width="144" height="144"
-            className="w-24 md:w-36" />
+            className="w-24 md:w-32" />
           <div>
-            <strong className="block text-xl md:text-3xl">Quadro expedido</strong>
+            <strong className="block text-xl md:text-2xl">Quadro expedido</strong>
             <span className="text-lg font-semibold tabular-nums text-cyan-200 md:text-2xl">{quadroExpedido}</span>
           </div>
         </aside>
