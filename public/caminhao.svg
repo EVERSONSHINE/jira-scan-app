@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 800" width="1600" height="1600" role="img" aria-labelledby="title">
+<title id="title">Quadro de janela recebendo cantoneiras e filme de proteção</title>
+<defs>
+ <linearGradient id="glass" x2=".35" y2="1"><stop stop-color="#aaf4ff"/><stop offset="1" stop-color="#34b5e9"/></linearGradient>
+ <linearGradient id="roll" x2="0" y2="1"><stop stop-color="white"/><stop offset=".45" stop-color="#a9f5ff"/><stop offset="1" stop-color="#38b6d6"/></linearGradient>
+ <g id="pane">
+ <rect width="224" height="380" rx="6" fill="url(#glass)"/>
+ <path d="M6 220 164 6h54L6 289zm0 111L218 43v34L6 365z" fill="white" opacity=".56" stroke="none"/>
+ </g>
+ <g id="guard">
+ <path d="M0 125V15Q0 0 15 0H132V42L42 132H0Z" fill="#ffae26"/>
+ <path d="M15 92V15H105" stroke="#ffe293" stroke-width="11" fill="none"/>
+ </g>
+ <clipPath id="film"><rect x="100" y="132" width="600" height="520" rx="14"/></clipPath>
+ <g id="tire"><circle r="59" fill="#263f57"/><circle r="32" fill="#e4f3fc" stroke-width="10"/><circle r="10" fill="#52738e" stroke="none"/></g>
+<clipPath id="bay"><rect x="279" y="179" width="304" height="296"/></clipPath>
+<style>
+.a{animation:8s ease-in-out infinite}
+#cargo{animation-name:load;transform:translate(430px,357px) scale(.44)}
+@keyframes load{0%,10%{transform:translate(139px,357px) scale(.415)}35%,100%{transform:translate(430px,357px) scale(.44)}}
+#truck{animation-name:zoom;transform:translate(-244px,-99px) scale(1.23)}
+@keyframes zoom{0%,35%{transform:none}51%,100%{transform:translate(-244px,-99px) scale(1.23)}}
+#door{animation-name:close;transform:translateY(-310px)}
+@keyframes close{0%,44%{transform:translateY(-310px)}59%,100%{transform:none}}
+#done{animation-name:pop}
+ #scene{animation-name:fade}
+ @keyframes fade{0%,65%,95%,100%{opacity:1}72%,89%{opacity:0}}
+ @keyframes pop{0%,61%{transform:translate(0,0) scale(0)}65%{transform:translate(0,0) scale(1)}73%,88%{transform:translate(-195px,-146px) scale(3.63);opacity:1}94%,100%{transform:translate(-195px,-146px) scale(3);opacity:0}}
+ 
+@media(prefers-reduced-motion:reduce){.a{animation:none!important}#done{display:none}}
+</style></defs>
+<g stroke="#102c46" stroke-width="13" stroke-linejoin="round" stroke-linecap="round">
+<g class="a" id="scene"><g class="a" id="truck">
+<path d="M274 600H775" stroke="#99b4ce" stroke-width="10"/>
+<path d="M560 263H667Q689 263 700 287L754 398Q768 413 768 440V521H560Z" fill="#1687db"/>
+<path d="M616 301H669L718 406H616Z" fill="url(#glass)"/>
+<path d="M632 374L659 326" stroke="white" opacity=".7"/>
+<path d="M617 436h24"/>
+<rect x="732" y="444" width="36" height="38" rx="9" fill="#ffc432" stroke-width="9"/>
+<rect x="277" y="483" width="502" height="49" rx="12" fill="#91aec5"/>
+<rect x="271" y="157" width="320" height="330" rx="15" fill="#e1f1fa"/>
+<rect x="285" y="187" width="292" height="284" rx="5" fill="#395776" stroke-width="9"/>
+<path d="M291 204H571V242H291Z" fill="#243f59" stroke="none"/>
+<use xlink:href="#tire" x="365" y="539"/><use xlink:href="#tire" x="683" y="539"/>
+<g id="cargo" class="a"><g transform="translate(-400 -392)">
+<g id="item" class="a">
+ <rect x="112" y="144" width="576" height="504" rx="12" fill="#adc8da"/>
+ <rect x="112" y="144" width="576" height="486" rx="12" fill="#f9fdff"/>
+ <use xlink:href="#pane" x="154" y="197"/><use xlink:href="#pane" x="422" y="197"/>
+ <path d="M400 352v62" stroke-width="18"/>
+ <g transform="translate(100 132)"><use class="a corner" xlink:href="#guard"/></g>
+ <g transform="translate(700 132) scale(-1 1)"><use class="a corner" xlink:href="#guard"/></g>
+ <g transform="translate(100 652) scale(1 -1)"><use class="a corner" xlink:href="#guard"/></g>
+ <g transform="translate(700 652) scale(-1)"><use class="a corner" xlink:href="#guard"/></g>
+ <g clip-path="url(#film)">
+ <g id="sheet" class="a">
+ <rect x="100" y="132" width="600" height="520" fill="#c4f8ff" fill-opacity=".3" stroke="#117e9c" stroke-width="9"/>
+ <path d="M100 262 700 180M100 375 700 293M100 488 700 406M100 601 700 519" stroke="white" opacity=".68" stroke-width="24"/>
+ <path d="M100 278 700 196M100 391 700 309M100 504 700 422M100 617 700 535" stroke="#177995" opacity=".6" stroke-width="6"/>
+ </g></g>
+ </g>
+ 
+</g></g>
+<g clip-path="url(#bay)"><g id="door" class="a">
+<rect x="284" y="182" width="292" height="289" fill="#e1f1fa" stroke-width="10"/>
+<path d="M291 236H569M291 289H569M291 342H569M291 395H569" stroke="#99b4ce" stroke-width="9"/>
+<rect x="392" y="417" width="76" height="27" rx="8" fill="#ffae26" stroke-width="9"/>
+</g></g>
+</g></g>
+<g transform="translate(595 546)"><g id="done" class="a">
+ <circle r="103" fill="#0baf76"/><path d="M-49 0l33 34 66-72" fill="none" stroke="white" stroke-width="25"/>
+ </g></g>
+ </g></svg>
